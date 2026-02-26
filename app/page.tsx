@@ -1,65 +1,50 @@
-import Image from "next/image";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import Sidebar from "@/components/Sidebar";
+import ChatArea from "@/components/ChatArea";
+import { Id } from "@/convex/_generated/dataModel";
 
-export default function Home() {
+type Props = {
+  searchParams: Promise<{ chat?: string }>;
+};
+
+export default async function Home({ searchParams }: Props) {
+  const { userId } = await auth();
+
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
+  const resolvedSearchParams = await searchParams;
+  const chatId = resolvedSearchParams.chat as Id<"conversations"> | undefined;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="flex h-screen bg-[#111b21] overflow-hidden text-[#e9edef] relative">
+      
+      {/* 👇 RESPONSIVE SIDEBAR 👇 */}
+      {/* - On desktop (md:): Always visible, fixed width */}
+      {/* - On mobile: Hidden if a chat is open, otherwise full width */}
+      <div className={`h-full w-full md:w-[30%] lg:w-96 border-r border-[#222d34] ${chatId ? 'hidden md:flex' : 'flex'}`}>
+        <Sidebar />
+      </div>
+      
+      {/* 👇 RESPONSIVE CHAT AREA 👇 */}
+      {/* - On desktop (md:): Flex-1 to fill remaining space */}
+      {/* - On mobile: Absolute positioning to cover the entire screen */}
+      <div className={`h-full flex-1 bg-[#0b141a] relative ${chatId ? 'flex fixed inset-0 z-50 md:static md:z-auto' : 'hidden md:flex'}`}>
+        {chatId ? (
+          <ChatArea chatId={chatId} />
+        ) : (
+          // Empty State (Only visible on desktop when no chat is selected)
+          <div className="flex-1 flex flex-col items-center justify-center border-l border-[#222d34] relative w-full">
+            <div className="absolute inset-0 bg-[#0b141a] opacity-50 z-0" style={{ backgroundImage: "url('https://static.whatsapp.net/rsrc.php/v3/yl/r/r_Qx0Hn2qG8.png')" }}></div>
+            <div className="text-center z-10">
+              <h2 className="text-3xl font-light text-[#e9edef] mb-4">WhatsApp for Web</h2>
+              <p className="text-[#8696a0]">Select a chat from the sidebar to start messaging.</p>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
