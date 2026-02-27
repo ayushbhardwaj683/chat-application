@@ -8,7 +8,7 @@ import { api } from "../convex/_generated/api";
 export default function SyncUserWithConvex() {
   const { user } = useUser();
   const storeUser = useMutation(api.users.storeUser);
-  const updatePresence = useMutation(api.users.updatePresence); // 👈 NEW
+  const updatePresence = useMutation(api.users.updatePresence); 
 
   useEffect(() => {
     if (!user) return;
@@ -26,8 +26,6 @@ export default function SyncUserWithConvex() {
     };
 
     syncUser();
-
-    // 👈 NEW: Ping presence every 30 seconds
     const intervalId = setInterval(() => {
       updatePresence().catch(console.error);
     }, 30000);

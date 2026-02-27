@@ -17,7 +17,6 @@ export const sendMessage = mutation({
       isRead: false,
     });
 
-    // 👈 NEW: If the conversation was "deleted" by the other user, un-delete it so it reappears for them!
     const conversation = await ctx.db.get(args.conversationId);
     if (conversation && conversation.deletedBy && conversation.deletedBy.length > 0) {
       await ctx.db.patch(args.conversationId, { deletedBy: [] }); 
@@ -29,14 +28,13 @@ export const getMessages = query({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) return []; // Return empty array if not authenticated
+    if (!identity) return []; 
 
     const messages = await ctx.db
       .query("messages")
       .withIndex("by_conversationId", (q) => q.eq("conversationId", args.conversationId))
       .collect();
 
-    // 👈 NEW: Only return messages that HAVE NOT been deleted by this specific user
     return messages.filter((msg) => {
       const deletedBy = msg.deletedBy || [];
       return !deletedBy.includes(identity.subject);
@@ -44,7 +42,6 @@ export const getMessages = query({
   },
 });
 
-// Mutation to mark messages as read
 export const markAsRead = mutation({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, args) => {
@@ -57,7 +54,6 @@ export const markAsRead = mutation({
       .collect();
 
     for (const msg of messages) {
-      // If the message is NOT from me, and it is unread, mark it as read
       if (msg.senderId !== identity.subject && !msg.isRead) {
         await ctx.db.patch(msg._id, { isRead: true });
       }
@@ -65,9 +61,6 @@ export const markAsRead = mutation({
   },
 });
 
-// ... existing imports ...
-
-// 👇 NEW: Toggle reaction on a message
 export const toggleReaction = mutation({
   args: {
     messageId: v.id("messages"),
@@ -84,16 +77,12 @@ export const toggleReaction = mutation({
     const existingReactionIndex = reactions.findIndex(r => r.userId === identity.subject);
 
     if (existingReactionIndex !== -1) {
-      // User has already reacted
       if (reactions[existingReactionIndex].emoji === args.emoji) {
-        // Clicked same emoji -> Remove it
         reactions.splice(existingReactionIndex, 1);
       } else {
-        // Clicked different emoji -> Switch it
         reactions[existingReactionIndex].emoji = args.emoji;
       }
     } else {
-      // New reaction -> Add it
       reactions.push({ userId: identity.subject, emoji: args.emoji });
     }
 

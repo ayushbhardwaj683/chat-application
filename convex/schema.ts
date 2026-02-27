@@ -11,9 +11,9 @@ export default defineSchema({
 
   conversations: defineTable({
     members: v.array(v.string()), 
-    isGroup: v.optional(v.boolean()), // 👈 NEW: Identify groups
-    groupName: v.optional(v.string()), // 👈 NEW: Group Name
-    admin: v.optional(v.string()), // 👈 NEW: Group Creator
+    isGroup: v.optional(v.boolean()), 
+    groupName: v.optional(v.string()), 
+    admin: v.optional(v.string()), 
     deletedBy: v.optional(v.array(v.string())),
   }),
 
@@ -23,7 +23,6 @@ export default defineSchema({
     body: v.string(),
     isRead: v.optional(v.boolean()),
     deletedBy: v.optional(v.array(v.string())),
-    // 👈 NEW: Store reactions [{userId: "user_123", emoji: "👍"}]
     reactions: v.optional(v.array(v.object({
       userId: v.string(),
       emoji: v.string()

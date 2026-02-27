@@ -1,3 +1,5 @@
+
+
 "use client";
 
 import { useState, useRef, useEffect } from "react";
@@ -12,9 +14,20 @@ const REACTION_EMOJIS = ["👍", "❤", "😂", "😮", "😢"];
 
 const isSingleEmoji = (text: string) => {
   const trimmed = text.trim();
-  if (Array.from(trimmed).length !== 1) return false;
+
+  const clean = trimmed.replace(/[\uFE0F]/g, '');
+  if (Array.from(clean).length !== 1) return false;
   const emojiRegex = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}]+$/u;
-  return emojiRegex.test(trimmed);
+  return emojiRegex.test(clean);
+};
+
+const isMultipleEmoji = (text: string) => {
+  const trimmed = text.trim();
+  const clean = trimmed.replace(/[\uFE0F]/g, '');
+  const emojiRegex = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+$/u;
+  if (!emojiRegex.test(clean)) return false;
+  const count = Array.from(clean.replace(/\s/g, '')).length;
+  return count > 1 && count <= 3;
 };
 
 const getEmojiAnimation = (emoji: string) => {
@@ -40,6 +53,39 @@ const formatMessageTime = (timestamp: number) => {
   return `${date.toLocaleDateString([], yearOptions)}, ${date.toLocaleTimeString([], timeOptions)}`;
 };
 
+
+const AnimatedEmoji = ({ emoji, size = "large" }: { emoji: string; size?: "large" | "picker" | "reaction" | "tiny" }) => {
+  const [imgError, setImgError] = useState(false);
+
+  const hex = Array.from(emoji)
+    .map(c => c.codePointAt(0)?.toString(16))
+    .filter(Boolean)
+    .join('_');
+
+  if (imgError || !hex) {
+    if (size === "large") {
+      return <p className={`text-6xl inline-block ${getEmojiAnimation(emoji)}`}>{emoji}</p>;
+    }
+    return <span>{emoji}</span>;
+  }
+
+  const sizeClasses = {
+    large: "w-20 h-20 drop-shadow-lg",
+    picker: "w-8 h-8",
+    reaction: "w-7 h-7",
+    tiny: "w-3.5 h-3.5",
+  };
+
+  return (
+    <img
+      src={`https://fonts.gstatic.com/s/e/notoemoji/latest/${hex}/512.webp`}
+      alt={emoji}
+      className={`${sizeClasses[size]} object-contain`}
+      onError={() => setImgError(true)}
+    />
+  );
+};
+
 export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
   const { user } = useUser();
   const router = useRouter(); 
@@ -54,7 +100,6 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
   
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
-  const [hoveredMessageId, setHoveredMessageId] = useState<Id<"messages"> | null>(null);
   const [reactionPickerId, setReactionPickerId] = useState<Id<"messages"> | null>(null);
 
   const messages = useQuery(api.messages.getMessages, { conversationId: chatId });
@@ -162,7 +207,21 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
           <div className="flex items-center gap-3 overflow-hidden">
             {otherUser ? (
               <>
-                <img src={otherUser.image || "/group-placeholder.png"} alt={otherUser.name} className="w-10 h-10 rounded-full object-cover shrink-0" />
+                {otherUser.image ? (
+                  <img src={otherUser.image} alt={otherUser.name} className="w-10 h-10 rounded-full object-cover shrink-0" />
+                ) : isGroup ? (
+                  <div className="w-10 h-10 rounded-full bg-[#dfe5e7] flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="#8696a0">
+                      <path d="M12 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-6.5 0c1.38 0 2.5-1.12 2.5-2.5S6.88 6 5.5 6 3 7.12 3 8.5 4.12 11 5.5 11zm13 0c1.38 0 2.5-1.12 2.5-2.5S19.88 6 18.5 6 16 7.12 16 8.5 17.12 11 18.5 11zM12 13c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm-6.5 1.5c-1.3 0-3.34.65-4.5 1.95V19h3v-2.5c0-.85.34-1.74 1.5-2.5zm13 0c1.16.76 1.5 1.65 1.5 2.5V19h3v-2.55c-1.16-1.3-3.2-1.95-4.5-1.95z"/>
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-[#dfe5e7] flex items-center justify-center shrink-0">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="#8696a0">
+                      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                    </svg>
+                  </div>
+                )}
                 <div className="flex flex-col overflow-hidden">
                   <h2 className="text-[#e9edef] font-medium leading-tight truncate">{otherUser.name}</h2>
                   {isOtherUserTyping ? (
@@ -206,7 +265,8 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
           messages.map((msg) => {
             const isMe = msg.senderId === user?.id;
             const singleEmoji = isSingleEmoji(msg.body);
-            const animationClass = singleEmoji ? getEmojiAnimation(msg.body) : '';
+            const multiEmoji = isMultipleEmoji(msg.body);
+            const isAnyEmojiOnly = singleEmoji || multiEmoji;
 
             const reactions = msg.reactions || [];
             const reactionCounts: Record<string, number> = {};
@@ -216,41 +276,50 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
               <div 
                 key={msg._id} 
                 className={`relative group max-w-[85%] md:max-w-[70%] flex flex-col ${isMe ? "self-end" : "self-start"}`}
-                onMouseEnter={() => setHoveredMessageId(msg._id)}
-                onMouseLeave={() => setHoveredMessageId(null)}
               >
 
-                <div className={`${singleEmoji ? "bg-transparent p-1" : `rounded-lg p-2 text-sm shadow-sm ${isMe ? "bg-[#005c4b] text-[#e9edef] rounded-tr-none" : "bg-[#202c33] text-[#e9edef] rounded-tl-none"}`}`}>
-                  <p className={singleEmoji ? `text-6xl inline-block ${animationClass}` : "break-all whitespace-pre-wrap text-[#e9edef]"}>
-                    {msg.body}
-                  </p>
-                  <span className={`text-[10px] select-none shrink-0 self-end mt-1 ${singleEmoji ? "text-[#8696a0] bg-[#111b21]/70 px-2 py-0.5 rounded-full backdrop-blur-sm" : "text-gray-400 ml-4"}`}>
+                <div className={`${isAnyEmojiOnly ? "bg-transparent p-1" : `rounded-lg p-2 text-sm shadow-sm ${isMe ? "bg-[#005c4b] text-[#e9edef] rounded-tr-none" : "bg-[#202c33] text-[#e9edef] rounded-tl-none"}`}`}>
+                  
+                  {singleEmoji ? (
+                    <AnimatedEmoji emoji={msg.body.trim()} size="large" />
+                  ) : multiEmoji ? (
+                    <p className="text-5xl inline-block tracking-widest break-all whitespace-pre-wrap drop-shadow-sm">
+                      {msg.body}
+                    </p>
+                  ) : (
+                    <p className="break-all whitespace-pre-wrap text-[#e9edef]">
+                      {msg.body}
+                    </p>
+                  )}
+
+                  <span className={`text-[10px] select-none shrink-0 self-end mt-1 ${isAnyEmojiOnly ? "text-[#8696a0] bg-[#111b21]/70 px-2 py-0.5 rounded-full backdrop-blur-sm" : "text-gray-400 ml-4"}`}>
                     {formatMessageTime(msg._creationTime)}
                   </span>
                 </div>
 
                 {Object.keys(reactionCounts).length > 0 && (
-                  <div className={`absolute -bottom-4 ${isMe ? 'right-0' : 'left-0'} flex gap-1 bg-[#202c33] border border-[#0b141a] px-1.5 py-0.5 rounded-full shadow-md z-20`}>
+                  <div className={`absolute -bottom-4 ${isMe ? 'right-0' : 'left-0'} flex items-center gap-1.5 bg-[#202c33] border border-[#0b141a] px-2 py-0.5 rounded-full shadow-md z-20`}>
                     {Object.entries(reactionCounts).map(([emoji, count]) => (
-                      <span key={emoji} className="text-[10px] text-[#e9edef]">{emoji} {count > 1 ? count : ''}</span>
+                      <span key={emoji} className="text-[10px] text-[#e9edef] flex items-center gap-1">
+                        <AnimatedEmoji emoji={emoji} size="tiny" />
+                        {count > 1 ? count : ''}
+                      </span>
                     ))}
                   </div>
                 )}
 
-                {hoveredMessageId === msg._id && (
-                  <button 
-                    onClick={() => setReactionPickerId(reactionPickerId === msg._id ? null : msg._id)}
-                    className={`absolute top-1/2 -translate-y-1/2 ${isMe ? '-left-8' : '-right-8'} text-[#8696a0] hover:text-[#d1d7db] bg-[#202c33] p-1 rounded-full shadow-sm transition-opacity`}
-                  >
-                     <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
-                  </button>
-                )}
+                <button 
+                  onClick={() => setReactionPickerId(reactionPickerId === msg._id ? null : msg._id)}
+                  className={`absolute top-1/2 -translate-y-1/2 ${isMe ? '-left-8' : '-right-8'} text-[#8696a0] hover:text-[#d1d7db] bg-[#202c33] p-1 rounded-full shadow-sm transition-all duration-200 ${reactionPickerId === msg._id ? 'opacity-100 visible' : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'}`}
+                >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+                </button>
 
                 {reactionPickerId === msg._id && (
-                  <div className={`absolute -top-10 ${isMe ? 'right-0' : 'left-0'} bg-[#202c33] p-1.5 rounded-full shadow-xl flex gap-2 z-30 animate-in fade-in zoom-in duration-200`}>
+                  <div className={`absolute -top-11 ${isMe ? 'right-0' : 'left-0'} bg-[#202c33] p-1.5 rounded-full shadow-xl flex items-center gap-2 z-30 animate-in fade-in zoom-in duration-200`}>
                     {REACTION_EMOJIS.map(emoji => (
-                      <button key={emoji} onClick={() => handleReaction(msg._id, emoji)} className="hover:scale-125 transition-transform text-lg">
-                        {emoji}
+                      <button key={emoji} onClick={() => handleReaction(msg._id, emoji)} className="hover:scale-125 transition-transform flex items-center justify-center">
+                        <AnimatedEmoji emoji={emoji} size="reaction" />
                       </button>
                     ))}
                   </div>
@@ -274,9 +343,9 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
                   setNewMessage((prev) => prev + emoji);
                   inputRef.current?.focus();
                 }}
-                className="text-2xl hover:bg-[#111b21] p-1.5 rounded transition-colors flex items-center justify-center"
+                className="hover:bg-[#111b21] p-1.5 rounded transition-colors flex items-center justify-center"
               >
-                {emoji}
+                <AnimatedEmoji emoji={emoji} size="picker" />
               </button>
             ))}
           </div>
@@ -295,6 +364,14 @@ export default function ChatArea({ chatId }: { chatId: Id<"conversations"> }) {
           </button>
 
           <form onSubmit={handleSendMessage} className="flex-1 flex items-center min-w-0 gap-2">
+            <input 
+              ref={inputRef}
+              type="text" 
+              value={newMessage} 
+              onChange={handleInputChange} 
+              placeholder="Type a message" 
+              className="flex-1 bg-transparent text-[#e9edef] placeholder-[#8696a0] focus:outline-none min-w-0" 
+            />
 
             {newMessage.trim().length > 0 ? (
               <button type="submit" className="text-[#00a884] hover:text-[#008f6f] transition-colors shrink-0 p-1" aria-label="Send message">

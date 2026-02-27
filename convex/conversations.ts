@@ -1,8 +1,8 @@
-import { mutation, query } from "./_generated/server"; // 👈 Make sure query is imported!
+import { mutation, query } from "./_generated/server"; 
 import { v } from "convex/values";
 
 export const createOrGetConversation = mutation({
-  // ... (Keep your existing createOrGetConversation code exactly as is)
+
   args: {
     participantId: v.string(),
   },
@@ -30,7 +30,6 @@ export const createOrGetConversation = mutation({
   },
 });
 
-// 👇 ADD THIS NEW QUERY TO THE BOTTOM 👇
 export const getConversationUser = query({
   args: { conversationId: v.id("conversations") },
   handler: async (ctx, args) => {
@@ -43,7 +42,7 @@ export const getConversationUser = query({
     if (conversation.isGroup) {
       return {
         name: conversation.groupName,
-        image: "/group-placeholder.png", // Use a real URL or asset here
+        image: "/group-placeholder.png", 
         isGroup: true,
       };
     }
@@ -58,7 +57,6 @@ export const getConversationUser = query({
   },
 });
 
-// ... (keep createOrGetConversation and getConversationUser as they are)
 
 export const clearChat = mutation({
   args: { conversationId: v.id("conversations") },
@@ -71,7 +69,6 @@ export const clearChat = mutation({
       .withIndex("by_conversationId", (q) => q.eq("conversationId", args.conversationId))
       .collect();
 
-    // Soft delete: Add the user's ID to the deletedBy array for all current messages
     for (const msg of messages) {
       const deletedBy = msg.deletedBy || [];
       if (!deletedBy.includes(identity.subject)) {
@@ -87,7 +84,6 @@ export const deleteChat = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthorized");
 
-    // 1. Soft delete all messages (same as clearChat)
     const messages = await ctx.db
       .query("messages")
       .withIndex("by_conversationId", (q) => q.eq("conversationId", args.conversationId))
@@ -100,7 +96,6 @@ export const deleteChat = mutation({
       }
     }
 
-    // 2. Soft delete the conversation so it hides from the sidebar
     const conversation = await ctx.db.get(args.conversationId);
     if (conversation) {
       const deletedBy = conversation.deletedBy || [];
@@ -111,9 +106,6 @@ export const deleteChat = mutation({
   },
 });
 
-// ... existing imports ...
-
-// 👇 NEW: Mutation to create a group chat
 export const createGroup = mutation({
   args: {
     members: v.array(v.string()),
@@ -123,7 +115,6 @@ export const createGroup = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthorized");
 
-    // Add the creator to the members list
     const allMembers = [...args.members, identity.subject];
 
     const conversationId = await ctx.db.insert("conversations", {

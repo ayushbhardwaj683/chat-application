@@ -25,12 +25,11 @@ export const storeUser = mutation({
       return existingUser._id;
     }
 
-    // 3. Insert new user if they don't exist
     return await ctx.db.insert("users", {
       name: args.name,
       image: args.image,
       clerkId: args.clerkId,
-      lastSeen: Date.now(), // Added this to satisfy your schema
+      lastSeen: Date.now(), 
     });
   },
 });
@@ -41,18 +40,14 @@ export const getUsers = query({
     searchTerm: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    // 1. Get the currently authenticated user
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new Error("Unauthorized");
     }
 
-    // 2. Fetch all users from the database
     const users = await ctx.db.query("users").collect();
 
-    // 3. Filter out the current user and apply the search term
     return users.filter((user) => {
-      // Clerk's ID maps to Convex's identity.subject
       const isNotMe = user.clerkId !== identity.subject; 
       
       const matchesSearch = args.searchTerm
@@ -64,7 +59,6 @@ export const getUsers = query({
   },
 });
 
-// Add this new mutation to update the user's online status
 export const updatePresence = mutation({
   args: {},
   handler: async (ctx) => {
@@ -77,7 +71,6 @@ export const updatePresence = mutation({
       .unique();
 
     if (user) {
-      // Update their lastSeen timestamp to right now
       await ctx.db.patch(user._id, { lastSeen: Date.now() });
     }
   },

@@ -21,8 +21,8 @@ export const getConversations = query({
 
         if (conv.isGroup) {
           name = conv.groupName || "Group Chat";
-          image = "/group-placeholder.png"; // You can use a generic group icon URL here
-        } else {
+          image = "/group-placeholder.png"; 
+                } else {
           const otherMemberId = conv.members.find((id) => id !== currentUserId);
           const otherUser = await ctx.db
             .query("users")
@@ -46,11 +46,10 @@ export const getConversations = query({
           name,
           image,
           isGroup: conv.isGroup,
-          membersCount: conv.members.length, // 👈 For displaying group count
+          membersCount: conv.members.length, 
           lastMessage,
           unreadCount,
-          // We return "otherUser" object structure for compatibility with existing Sidebar code if needed, 
-          // or we just use the flattened name/image we calculated above.
+          
           otherUser: { name, image, lastSeen: Date.now() }, 
         };
       })

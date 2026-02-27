@@ -1,12 +1,9 @@
-# 💬 Real-Time WhatsApp Web Clone
+# 💬 Chat Application 
 
 A full-stack, real-time messaging application built to replicate the core functionalities and UI/UX of WhatsApp Web (Dark Mode). This project was built using Next.js, Convex, and Clerk, featuring seamless real-time syncing, group chats, typing indicators, and message reactions.
 
-## 🚀 Live Demo & Video
-- **Live Deployment:** [Insert Vercel Link Here]
-- **Video Walkthrough:** [Insert Loom Link Here]
-
----
+## 🚀 Live Video
+- **Video Walkthrough:** https://www.loom.com/share/1fa54e4102ee42fbbc12e4ab70b5551c
 
 ## ✨ Key Features
 
